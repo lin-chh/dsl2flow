@@ -1,0 +1,64 @@
+{
+  "id": "fccb-approval-workflow",
+  "version": "1.0.0",
+  "specVersion": "1.0.0",
+  "name": "FCCB Approval Workflow",
+  "description": "Serverless workflow for FCCB approval process",
+  "start": "internal-review",
+  "states": [
+    {
+      "name": "internal-review",
+      "type": "signoff",
+      "actions": [
+        {
+          "functionRef": {
+            "refName": "submitInternalReview",
+            "arguments": {
+              "documentId": "${ .document.id }",
+              "submitter": "${ .submitter }"
+            }
+          }
+        }
+      ],
+      "transition": "fccb",
+      "metadata": {
+        "position": { "x": 100, "y": 200 },
+        "width": 180,
+        "height": 80,
+        "color": "#3b82f6"
+      }
+    },
+    {
+      "name": "fccb",
+      "type": "signoff",
+      "actions": [
+        {
+          "functionRef": {
+            "refName": "submitToFCCB",
+            "arguments": {
+              "documentId": "${ .document.id }",
+              "reviewNotes": "${ .review.notes }"
+            }
+          }
+        }
+      ],
+      "end": true,
+      "metadata": {
+        "position": { "x": 400, "y": 200 },
+        "width": 180,
+        "height": 80,
+        "color": "#10b981"
+      }
+    }
+  ],
+  "functions": [
+    {
+      "name": "submitInternalReview",
+      "operation": "internal-review-service.submit"
+    },
+    {
+      "name": "submitToFCCB",
+      "operation": "fccb-service.submit"
+    }
+  ]
+}
