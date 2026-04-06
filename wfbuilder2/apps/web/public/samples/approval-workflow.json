@@ -1,0 +1,107 @@
+{
+  "id": "approval-workflow",
+  "name": "Document Approval Workflow",
+  "version": "1.0.0",
+  "description": "Document review and approval process with manager signoff",
+  "start": "Document Submitted",
+  "states": [
+    {
+      "name": "Document Submitted",
+      "type": "event",
+      "onEvents": [
+        {
+          "eventRefs": ["DocumentUploaded"],
+          "actions": []
+        }
+      ],
+      "transition": "Manager Review"
+    },
+    {
+      "name": "Manager Review",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Manager Review",
+          "functionRef": {
+            "refName": "signoff",
+            "arguments": {
+              "title": "Manager Approval Required",
+              "assigneeType": "manager",
+              "owner": ["manager", "director"],
+              "formFields": ["comment", "attachments"],
+              "outcomes": ["approved", "rejected"]
+            }
+          }
+        }
+      ],
+      "transition": "Review Decision"
+    },
+    {
+      "name": "Review Decision",
+      "type": "switch",
+      "dataConditions": [
+        {
+          "name": "Approved",
+          "condition": "$.signoff.outcome == \"approved\"",
+          "transition": "Notify Approved"
+        }
+      ],
+      "defaultCondition": {
+        "transition": "Notify Rejected"
+      }
+    },
+    {
+      "name": "Notify Approved",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Send Approval Email",
+          "functionRef": {
+            "refName": "send-email",
+            "arguments": {
+              "template": "approval-confirmed",
+              "subject": "Your document has been approved"
+            }
+          }
+        }
+      ],
+      "end": true
+    },
+    {
+      "name": "Notify Rejected",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Send Rejection Email",
+          "functionRef": {
+            "refName": "send-email",
+            "arguments": {
+              "template": "approval-rejected",
+              "subject": "Your document needs revision"
+            }
+          }
+        }
+      ],
+      "end": true
+    }
+  ],
+  "functions": [
+    {
+      "name": "signoff",
+      "operation": "system.signoff",
+      "type": "custom"
+    },
+    {
+      "name": "send-email",
+      "operation": "notifications.email",
+      "type": "custom"
+    }
+  ],
+  "events": [
+    {
+      "name": "DocumentUploaded",
+      "type": "document.uploaded",
+      "source": "portal"
+    }
+  ]
+}

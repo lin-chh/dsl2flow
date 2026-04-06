@@ -1,0 +1,97 @@
+## Project Overview
+This project is a web app for Change Management system sponsors to manage
+and refine business signoff workflow
+
+Primary users are QM and MQR who want
+high-quality output fast.
+
+The product optimizes for:
+- visual display DSL workflow
+- validate final refined flow and export diagram to PNG or Mermaid
+- speed of iteration
+- clean responsive code
+- easy handoff to engineering
+
+Avoid over-engineering. Prefer clarity over cleverness.
+
+## Tech Stack
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- React Hook Form + Zod for forms
+- React flow / xyFlow for flow diagram
+- Vitest for unit tests
+
+Do not introduce:
+- Material UI
+unless explicitly requested.
+
+## Architecture
+- `app/` contains routes and server components
+- `components/ui/` contains reusable design-system components
+- `components/marketing/` contains landing-page sections
+- `utils/` contains utilities, API helpers, and shared config
+- `features/` contains feature-specific business logic
+- `types/` contains shared TypeScript types
+
+Rules:
+- Keep page-level composition in route files
+- Move repeated UI into reusable components
+- Keep side effects out of UI components when possible
+- Prefer server-side data fetching unless client interactivity is required
+
+## Coding Conventions
+- Use TypeScript strictly; avoid `any`
+- Prefer functional components
+- Prefer named exports for shared modules
+- Use async/await instead of chained promises
+- Keep components focused and composable
+- Extract repeated logic into hooks or helpers
+- Prefer descriptive variable names over abbreviations
+- Add comments only when intent is non-obvious
+- Do not leave dead code or commented-out blocks
+
+## UI and Design Rules
+- Use shadcn/ui primitives as the default foundation
+- Prefer spacious layouts and strong visual hierarchy
+- Use restrained color usage; rely on typography, spacing, and contrast
+- Prefer 8px spacing rhythm
+- Buttons should have clear primary/secondary hierarchy
+- Forms should be short, scannable, and mobile-friendly
+- Every interactive element must have visible hover, focus, and disabled states
+- Meet accessibility expectations for contrast, labels, and keyboard navigation
+
+## Content Guidelines
+- Use concise, confident language
+- Avoid hype and empty marketing phrases
+- Headlines should be clear before clever
+- Body copy should focus on user outcomes
+- Prefer short paragraphs and scannable structure
+- Avoid jargon unless the audience clearly expects it
+
+## Testing and Quality
+Before considering a task complete:
+- run typecheck
+- run lint
+- run relevant tests for modified logic
+
+Testing rules:
+- add unit tests for reusable logic
+- do not add heavy test scaffolding for simple presentational sections
+- ensure responsive behavior for UI changes
+- verify empty, loading, and error states where relevant
+
+## Safety Rules
+- Do not rename public API routes unless explicitly requested
+- Do not change database schema without calling it out clearly
+- Do not modify auth flows unless the task requires it
+- Preserve backward compatibility for shared components
+- Flag major architectural changes before implementing them
+
+## Commands
+- Install: `pnpm install`
+- Dev: `pnpm dev`
+- Build: `pnpm build`
+- Lint: `pnpm lint`
+- Typecheck: `pnpm typecheck`
+- Test: `pnpm test`

@@ -1,0 +1,522 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://serverlessworkflow.org/schema/1.0.0/workflow.json",
+  "title": "Serverless Workflow",
+  "description": "CNCF Serverless Workflow Specification",
+  "type": "object",
+  "required": ["id", "name", "version", "start", "states"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Unique workflow identifier",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable workflow name",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "description": "Workflow description"
+    },
+    "version": {
+      "type": "string",
+      "description": "Workflow version (semver)",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+.*$"
+    },
+    "specVersion": {
+      "type": "string",
+      "description": "Specification version",
+      "enum": ["0.8", "0.9", "1.0.0"]
+    },
+    "start": {
+      "type": "string",
+      "description": "Name of the starting state",
+      "minLength": 1
+    },
+    "constants": {
+      "type": "object",
+      "description": "Workflow-level constants"
+    },
+    "secrets": {
+      "type": "array",
+      "description": "Required secrets",
+      "items": {
+        "type": "string"
+      }
+    },
+    "states": {
+      "type": "array",
+      "description": "Workflow states",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/state"
+      }
+    },
+    "functions": {
+      "type": "array",
+      "description": "Function definitions",
+      "items": {
+        "$ref": "#/definitions/function"
+      }
+    },
+    "events": {
+      "type": "array",
+      "description": "Event definitions",
+      "items": {
+        "$ref": "#/definitions/event"
+      }
+    },
+    "retries": {
+      "type": "array",
+      "description": "Retry policy definitions",
+      "items": {
+        "$ref": "#/definitions/retry"
+      }
+    },
+    "timeouts": {
+      "$ref": "#/definitions/timeouts"
+    },
+    "errors": {
+      "type": "array",
+      "description": "Error handling definitions",
+      "items": {
+        "$ref": "#/definitions/errorHandler"
+      }
+    }
+  },
+  "definitions": {
+    "state": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": ["event", "operation", "switch", "sleep", "parallel", "foreach", "callback", "end", "inject"]
+        },
+        "end": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/endDefinition" }
+          ]
+        },
+        "transition": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/transitionDefinition" }
+          ]
+        },
+        "metadata": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "event" } }
+          },
+          "then": {
+            "required": ["onEvents"],
+            "properties": {
+              "onEvents": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/onEventDefinition" }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "operation" } }
+          },
+          "then": {
+            "required": ["actions"],
+            "properties": {
+              "actions": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/action" }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "switch" } }
+          },
+          "then": {
+            "properties": {
+              "dataConditions": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/dataCondition" }
+              },
+              "eventConditions": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/eventCondition" }
+              },
+              "defaultCondition": {
+                "$ref": "#/definitions/defaultCondition"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "sleep" } }
+          },
+          "then": {
+            "required": ["duration"],
+            "properties": {
+              "duration": {
+                "type": "string",
+                "pattern": "^P(T\\d+[HMS])?$|^\\d+$|^(\\d+-\\d+-\\d+|\\d{2}:\\d{2}:\\d{2})$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "parallel" } }
+          },
+          "then": {
+            "required": ["branches"],
+            "properties": {
+              "branches": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/branch" }
+              },
+              "completionType": {
+                "type": "string",
+                "enum": ["and", "or"]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "foreach" } }
+          },
+          "then": {
+            "required": ["inputCollection", "iterationParam", "actions"],
+            "properties": {
+              "inputCollection": { "type": "string" },
+              "iterationParam": { "type": "string" },
+              "actions": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/action" }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "end" } }
+          },
+          "then": {
+            "properties": {
+              "produceEvents": {
+                "type": "array",
+                "items": { "$ref": "#/definitions/produceEvent" }
+              },
+              "compensate": { "type": "boolean" }
+            }
+          }
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "functionRef": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/functionRef" }
+          ]
+        },
+        "eventRef": { "type": "string" },
+        "subFlowRef": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/subFlowRef" }
+          ]
+        },
+        "sleep": { "$ref": "#/definitions/sleepDefinition" },
+        "retryRef": { "type": "string" },
+        "nonRetryableErrors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "retryableErrors": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "actionDataFilter": { "$ref": "#/definitions/actionDataFilter" },
+        "condition": { "type": "string" }
+      }
+    },
+    "functionRef": {
+      "type": "object",
+      "required": ["refName"],
+      "properties": {
+        "refName": { "type": "string" },
+        "arguments": { "type": "object" }
+      }
+    },
+    "subFlowRef": {
+      "type": "object",
+      "required": ["workflowId"],
+      "properties": {
+        "workflowId": { "type": "string" },
+        "version": { "type": "string" },
+        "waitForCompletion": { "type": "boolean" }
+      }
+    },
+    "function": {
+      "type": "object",
+      "required": ["name", "operation"],
+      "properties": {
+        "name": { "type": "string" },
+        "operation": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["rest", "asyncapi", "rpc", "graphql", "odata", "expression", "custom"]
+        },
+        "metadata": { "type": "object" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "source": { "type": "string" },
+        "correlation": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/correlation" }
+        }
+      }
+    },
+    "onEventDefinition": {
+      "type": "object",
+      "required": ["eventRefs"],
+      "properties": {
+        "eventRefs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/action" }
+        },
+        "eventDataFilter": { "$ref": "#/definitions/eventDataFilter" }
+      }
+    },
+    "dataCondition": {
+      "type": "object",
+      "required": ["condition"],
+      "properties": {
+        "name": { "type": "string" },
+        "condition": { "type": "string" },
+        "transition": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/transitionDefinition" }
+          ]
+        },
+        "end": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/endDefinition" }
+          ]
+        }
+      }
+    },
+    "eventCondition": {
+      "type": "object",
+      "required": ["eventRef"],
+      "properties": {
+        "name": { "type": "string" },
+        "eventRef": { "type": "string" },
+        "transition": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/transitionDefinition" }
+          ]
+        },
+        "end": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/endDefinition" }
+          ]
+        }
+      }
+    },
+    "defaultCondition": {
+      "type": "object",
+      "properties": {
+        "transition": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/transitionDefinition" }
+          ]
+        },
+        "end": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/endDefinition" }
+          ]
+        }
+      }
+    },
+    "branch": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/action" }
+        }
+      }
+    },
+    "retry": {
+      "type": "object",
+      "required": ["name", "delay", "maxAttempts"],
+      "properties": {
+        "name": { "type": "string" },
+        "delay": { "type": "string" },
+        "maxDelay": { "type": "string" },
+        "increment": { "type": "string" },
+        "multiplier": { "type": "number" },
+        "maxAttempts": { "type": "integer", "minimum": 1 },
+        "jitter": { "type": "number" }
+      }
+    },
+    "timeouts": {
+      "type": "object",
+      "properties": {
+        "workflowExecTimeout": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/workflowExecTimeout" }
+          ]
+        },
+        "stateExecTimeout": { "type": "string" },
+        "actionExecTimeout": { "type": "string" },
+        "branchExecTimeout": { "type": "string" },
+        "eventTimeout": { "type": "string" }
+      }
+    },
+    "workflowExecTimeout": {
+      "type": "object",
+      "required": ["duration"],
+      "properties": {
+        "duration": { "type": "string" },
+        "interrupt": { "type": "boolean" },
+        "runBefore": { "type": "string" }
+      }
+    },
+    "errorHandler": {
+      "type": "object",
+      "properties": {
+        "errorRef": { "type": "string" },
+        "errorRefs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "transition": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/transitionDefinition" }
+          ]
+        },
+        "end": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "$ref": "#/definitions/endDefinition" }
+          ]
+        }
+      }
+    },
+    "transitionDefinition": {
+      "type": "object",
+      "required": ["nextState"],
+      "properties": {
+        "nextState": { "type": "string" },
+        "produceEvents": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/produceEvent" }
+        },
+        "compensate": { "type": "boolean" }
+      }
+    },
+    "endDefinition": {
+      "type": "object",
+      "properties": {
+        "produceEvents": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/produceEvent" }
+        },
+        "compensate": { "type": "boolean" },
+        "continueAs": { "$ref": "#/definitions/continueAs" }
+      }
+    },
+    "produceEvent": {
+      "type": "object",
+      "required": ["eventRef"],
+      "properties": {
+        "eventRef": { "type": "string" },
+        "data": { "type": "string" }
+      }
+    },
+    "continueAs": {
+      "type": "object",
+      "required": ["workflowId"],
+      "properties": {
+        "workflowId": { "type": "string" },
+        "version": { "type": "string" },
+        "data": { "type": "string" },
+        "workflowExecTimeout": { "type": "string" }
+      }
+    },
+    "correlation": {
+      "type": "object",
+      "required": ["contextAttributeName"],
+      "properties": {
+        "contextAttributeName": { "type": "string" },
+        "contextAttributeValue": { "type": "string" }
+      }
+    },
+    "sleepDefinition": {
+      "type": "object",
+      "properties": {
+        "before": { "type": "string" },
+        "after": { "type": "string" }
+      }
+    },
+    "actionDataFilter": {
+      "type": "object",
+      "required": ["results"],
+      "properties": {
+        "fromStateData": { "type": "string" },
+        "results": { "type": "string" },
+        "toStateData": { "type": "string" }
+      }
+    },
+    "eventDataFilter": {
+      "type": "object",
+      "required": ["data"],
+      "properties": {
+        "data": { "type": "string" },
+        "toStateData": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "id": "order-processing-workflow",
+  "name": "Order Processing Workflow",
+  "version": "1.0.0",
+  "description": "Process e-commerce orders with payment and fulfillment",
+  "start": "Order Received",
+  "states": [
+    {
+      "name": "Order Received",
+      "type": "event",
+      "onEvents": [
+        {
+          "eventRefs": ["OrderCreated"],
+          "actions": []
+        }
+      ],
+      "transition": "Validate Order"
+    },
+    {
+      "name": "Validate Order",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Validate Order",
+          "functionRef": {
+            "refName": "validate-order",
+            "arguments": {
+              "orderId": "$.order.id",
+              "items": "$.order.items"
+            }
+          }
+        }
+      ],
+      "transition": "Inventory Check"
+    },
+    {
+      "name": "Inventory Check",
+      "type": "switch",
+      "dataConditions": [
+        {
+          "name": "In Stock",
+          "condition": "$.inventory.available == true",
+          "transition": "Process Payment"
+        }
+      ],
+      "defaultCondition": {
+        "transition": "Out of Stock"
+      }
+    },
+    {
+      "name": "Process Payment",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Charge Customer",
+          "functionRef": {
+            "refName": "process-payment",
+            "arguments": {
+              "amount": "$.order.total",
+              "currency": "$.order.currency",
+              "customerId": "$.order.customerId"
+            }
+          }
+        }
+      ],
+      "transition": "Payment Success?"
+    },
+    {
+      "name": "Payment Success?",
+      "type": "switch",
+      "dataConditions": [
+        {
+          "name": "Payment OK",
+          "condition": "$.payment.status == \"success\"",
+          "transition": "Fulfill Order"
+        }
+      ],
+      "defaultCondition": {
+        "transition": "Payment Failed"
+      }
+    },
+    {
+      "name": "Fulfill Order",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Create Shipment",
+          "functionRef": {
+            "refName": "create-shipment",
+            "arguments": {
+              "orderId": "$.order.id",
+              "address": "$.order.shippingAddress"
+            }
+          }
+        }
+      ],
+      "transition": "Send Confirmation"
+    },
+    {
+      "name": "Send Confirmation",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Email Customer",
+          "functionRef": {
+            "refName": "send-email",
+            "arguments": {
+              "to": "$.order.customerEmail",
+              "template": "order-confirmed"
+            }
+          }
+        }
+      ],
+      "end": true
+    },
+    {
+      "name": "Out of Stock",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Notify Customer",
+          "functionRef": {
+            "refName": "send-email",
+            "arguments": {
+              "to": "$.order.customerEmail",
+              "template": "out-of-stock"
+            }
+          }
+        }
+      ],
+      "end": true
+    },
+    {
+      "name": "Payment Failed",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Log Failure",
+          "functionRef": {
+            "refName": "log",
+            "arguments": {
+              "level": "error",
+              "message": "Payment failed for order ${$.order.id}"
+            }
+          }
+        }
+      ],
+      "end": true
+    }
+  ],
+  "functions": [
+    {
+      "name": "validate-order",
+      "operation": "orders.validate",
+      "type": "custom"
+    },
+    {
+      "name": "process-payment",
+      "operation": "payments.charge",
+      "type": "rest"
+    },
+    {
+      "name": "create-shipment",
+      "operation": "fulfillment.create",
+      "type": "custom"
+    },
+    {
+      "name": "send-email",
+      "operation": "notifications.email",
+      "type": "custom"
+    },
+    {
+      "name": "log",
+      "operation": "system.log",
+      "type": "expression"
+    }
+  ],
+  "events": [
+    {
+      "name": "OrderCreated",
+      "type": "orders.created",
+      "source": "ecommerce"
+    }
+  ]
+}

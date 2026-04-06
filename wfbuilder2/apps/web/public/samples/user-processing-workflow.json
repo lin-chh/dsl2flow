@@ -1,0 +1,124 @@
+{
+  "id": "user-processing-workflow",
+  "name": "User Processing Workflow",
+  "version": "1.0.0",
+  "description": "Process user data with conditional branching",
+  "start": "Manual Trigger",
+  "states": [
+    {
+      "name": "Manual Trigger",
+      "type": "operation",
+      "transition": "Fetch User Data"
+    },
+    {
+      "name": "Fetch User Data",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Fetch User Data",
+          "functionRef": {
+            "refName": "http-fetch-user-data",
+            "arguments": {
+              "url": "https://api.example.com/users/${userId}",
+              "method": "GET"
+            }
+          }
+        }
+      ],
+      "transition": "User Active?"
+    },
+    {
+      "name": "User Active?",
+      "type": "switch",
+      "dataConditions": [
+        {
+          "name": "Active User",
+          "condition": "$.response.status == \"active\"",
+          "transition": "Log Active User"
+        }
+      ],
+      "defaultCondition": {
+        "transition": "Notify Team"
+      }
+    },
+    {
+      "name": "Log Active User",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Log Active User",
+          "functionRef": {
+            "refName": "log",
+            "arguments": {
+              "level": "info",
+              "message": "Found active user: ${$.response.name}"
+            }
+          }
+        }
+      ],
+      "transition": "Success"
+    },
+    {
+      "name": "Notify Team",
+      "type": "operation",
+      "actions": [
+        {
+          "name": "Notify Team",
+          "functionRef": {
+            "refName": "slack-notify",
+            "arguments": {
+              "channel": "#notifications",
+              "text": "User ${$.response.name} has been processed"
+            }
+          }
+        }
+      ],
+      "transition": "Completed"
+    },
+    {
+      "name": "Success",
+      "type": "end",
+      "end": {
+        "produceEvents": [
+          {
+            "eventRef": "WorkflowCompleted"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Completed",
+      "type": "end",
+      "end": {
+        "produceEvents": [
+          {
+            "eventRef": "WorkflowCompleted"
+          }
+        ]
+      }
+    }
+  ],
+  "functions": [
+    {
+      "name": "http-fetch-user-data",
+      "operation": "https://api.example.com/users/${userId}",
+      "type": "rest"
+    },
+    {
+      "name": "log",
+      "operation": "system.log",
+      "type": "expression"
+    },
+    {
+      "name": "slack-notify",
+      "operation": "slack.postMessage",
+      "type": "custom"
+    }
+  ],
+  "events": [
+    {
+      "name": "WorkflowCompleted",
+      "type": "workflow.completed"
+    }
+  ]
+}
